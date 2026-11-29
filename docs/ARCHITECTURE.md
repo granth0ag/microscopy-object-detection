@@ -24,7 +24,7 @@ YOLOv8 Detect (box distribution + class scores)
 NMS -> bounding boxes
 ```
 
-For the **historical combined MRFP + SAC** model, the backbone itself uses QKV-SAC, as well as the post-SFP refinement neck. This matters for interpreting results: the improvement cannot be attributed uniquely to MRFP.
+The **legacy combined configuration** in the current builder uses QKV-SAC in the backbone and MRFP after the feature pyramid. The [recorded foci comparison](EXPERIMENTS.md#virus-patch-detection) uses SAC-inspired gating in the neck, per the author's run clarification.
 
 ## Module details
 
@@ -53,10 +53,10 @@ branch. The corresponding `plain-dw`, `plain-dw-sac` and `single-dw` flags selec
 the earlier depthwise variants. All three dense variants use the same shared pointwise projections, per-level BatchNorm and
 activation order, with no residual/gamma in the refinement block. Spatial filters
 are independent across levels. These new experiments have separate checkpoint
-tags and must not be identified with the historical combined-model scores.
+tags. See the [experiment record](EXPERIMENTS.md) for checkpoint provenance.
 See [the MRFP experiment guide](MRFP_ABLATIONS.md) for commands
 and the distinction between neck SAC and `--sac-rates` backbone SAC.
 
 ## Research boundaries
 
-The feature pyramid is *multi-resolution* but generated from a **single stride-16 transformer representation**, without conventional FPN lateral connections. Adding local convolutions does not reconstruct spatial details absent from the backbone representation. The recorded historical comparisons do not isolate the contribution of the MRFP-inspired neck from backbone SAC. 
+The feature pyramid is *multi-resolution* and generated from a **single stride-16 transformer representation**. Local convolutions refine the features available at that stride, and the pyramid uses that one representation for all three levels. The [neck ablations](MRFP_ABLATIONS.md) compare receptive-field size and adaptive dilation on a fixed backbone.

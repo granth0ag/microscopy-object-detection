@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Colab-ready runner for the ViTDet-YOLO FOCI pipeline.
+"""Colab-ready runner for the microscopy object detection project's FOCI pipeline.
 
 This script does the full workflow in one place:
   1) prepares the FOCI dataset using prepare_foci.py
@@ -8,8 +8,8 @@ This script does the full workflow in one place:
   4) evaluates the saved checkpoints with evaluate.py
 
 Usage in Google Colab:
-    !git clone https://github.com/granth0ag/ViTDet-YOLO
-    %cd ViTDet-YOLO
+    !git clone https://github.com/granth0ag/microscopy-object-detection.git
+    %cd microscopy-object-detection
     !pip install -r requirements.txt
     !python vit_foci.py --epochs 100 --seeds 42 43 44
 

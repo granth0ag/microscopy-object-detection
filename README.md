@@ -1,136 +1,49 @@
-# ViTDet-YOLO for FOCI and cell-patch detection
+# Microscopy Object Detection
 
-This PyTorch detector draws bounding boxes around **virus foci** and **small cell patches** in microscopy images. These are two separate, single-class detection tasks. The project studies whether giving a Vision Transformer access to different local neighborhoods improves box localization.
+A PyTorch research project on localizing **small cell patches and foci** in microscopy images. It asks whether combining local features at different receptive-field sizes improves bounding-box localization when annotated images are limited.
 
-On the virus-patch validation split, adding switchable atrous convolution (SAC) to the backbone and multi-receptive-field refinement (MRFP) to the neck raised mean AP@0.50 from **78.84% to 80.47%** across three matched training seeds. Cell-patch localization was harder. A separate seed-42 neck-only experiment reaches **47.59% AP@0.50 and 5.19% AP@0.75**, using the original dense residual MRFP and a plain ViT backbone on five validation images.
+The baseline uses a pretrained **ViT-S/16**, a **Simple Feature Pyramid**, and a **YOLOv8 detection head**. The neck ablations compare a single receptive field with multi-receptive-field refinement (MRFP), including variants that use switchable atrous convolution (SAC) to mix features from different dilation rates. [Detector architecture](docs/ARCHITECTURE.md) · [MRFP variants and commands](docs/MRFP_ABLATIONS.md)
 
-## Detector
+## Validation results
 
-A pretrained ViT-S/16 encodes a 640 × 640 image into a 40 × 40 feature map. A Simple Feature Pyramid builds three resolutions from that map, and a YOLOv8 head predicts boxes and scores at each resolution.
+| Task | Evaluation | Baseline AP@0.50 | MRFP AP@0.50 | Change |
+| --- | --- | ---: | ---: | ---: |
+| Cell patches | Seed 42, 5 validation images, best checkpoints | 45.30% | 47.59% | +2.29 pp |
+| Foci | Mean over seeds 42, 43, and 44 | 78.84% | 80.47% | +1.63 pp |
 
-The combined detector in the report adds two operations. Before the ViT's query, key and value projections, **depthwise** SAC branches use dilation rates 1, 3 and 5. After the pyramid, a shared MRFP neck uses a learned spatial gate to mix two **dense** 3 × 3 convolutions with dilations 1 and 3. The reported improvements measure the two changes together. [Architecture and implementation details](docs/ARCHITECTURE.md)
+The cell-patch comparison kept the ViT backbone fixed and added the original dense residual MRFP neck. Its best-checkpoint COCO AP rose by 0.04 percentage points, while AR@100 fell by 0.23 points. The foci comparison improved mean AP@0.50:0.95 by 0.83 points, while mean AP for small objects fell by 0.83 points. Both are preliminary validation results.
 
-## Virus-patch detection
+[Cell run settings and full metrics](docs/CELL_NOTEBOOK_RESULTS.md) · [Kaggle notebook](https://www.kaggle.com/code/granthag/vit-foci?scriptVersionId=374856046) · [Foci per-seed results](docs/EXPERIMENTS.md#virus-patch-detection)
 
-The report describes 149 images, with 134 for training and 15 for validation. The following scores are validation percentages averaged over seeds 42, 43 and 44 after 200-epoch runs.
-
-| Metric | Plain ViT | Backbone SAC + dense MRFP neck | Change (percentage points) |
-| --- | ---: | ---: | ---: |
-| mAP@0.25 | 87.12 | 87.87 | +0.75 |
-| mAP@0.50 | 78.84 | 80.47 | +1.63 |
-| mAP@0.75 | 16.17 | 17.95 | +1.78 |
-| mAP@0.50:0.95 | 31.84 | 32.67 | +0.83 |
-| mAP small | 30.80 | 29.97 | −0.83 |
-| AR@100 | 44.67 | 44.90 | +0.23 |
-
-AP@0.50 improved in all three seed pairs. The higher overall AP came with lower mean AP on small objects. [Per-seed scores and full metrics](docs/EXPERIMENTS.md#virus-patch-detection)
-
-## Cell-patch detection
-
-A separate **seed-42, 200-epoch** run compares `--mrfp none` against `--mrfp full` on the same 45/5 cell split. The ViT backbone stays plain; SAC-style switching is inside the original dense residual MRFP neck. This is not the channel-split CoMer-style `plain-conv-sac` variant or the earlier combined backbone-SAC model.
-
-**Best validation AP checkpoints**
-
-| Metric | Plain ViT | Original dense residual MRFP | Change (percentage points) |
-| --- | ---: | ---: | ---: |
-| mAP@0.25 | 53.51 | 53.75 | +0.24 |
-| mAP@0.50 | 45.30 | 47.59 | +2.29 |
-| mAP@0.75 | 4.27 | 5.19 | +0.92 |
-| mAP@0.50:0.95 | 15.94 | 15.99 | +0.04† |
-| mAP small | 15.94 | 15.99 | ≈+0.05 |
-| AR@100 | 20.95 | 20.72 | −0.23 |
-
-**Last checkpoints — epoch 200**
-
-| Metric | Plain ViT | Original dense residual MRFP | Change (percentage points) |
-| --- | ---: | ---: | ---: |
-| mAP@0.25 | 53.45 | 53.75 | +0.30 |
-| mAP@0.50 | 45.29 | 47.59 | +2.30 |
-| mAP@0.75 | 4.06 | 5.19 | +1.13 |
-| mAP@0.50:0.95 | 15.64 | 15.99 | +0.34† |
-| mAP small | 15.64 | 15.99 | ≈+0.35 |
-| AR@100 | 20.68 | 20.72 | +0.04 |
-
-† COCO AP deltas are copied from the evaluator's unrounded paired calculation. Other changes are calculated from displayed rounded scores.
-
-Scores are validation percentages. At epoch 200, AP@0.50 improves by **2.30 percentage points**. The evaluator reports paired COCO AP gains of **+0.04 pp (best)** and **+0.34 pp (last)** using unrounded values; subtracting the displayed rounded scores can differ by 0.01 pp. Best-checkpoint AR@100 decreases by 0.23 pp. This is one seed, not a three-seed or statistical-significance result.
-
-[Verified Kaggle run, version 42](https://www.kaggle.com/code/granthag/vit-foci?scriptVersionId=374856046) · [Full settings and provenance](docs/CELL_NOTEBOOK_RESULTS.md) · [Rounded results CSV](results/cell_notebook_seed42_kaggle_v42.csv)
-
-To run the same profile on already prepared cell data:
+## Run the experiments
 
 ```bash
-python run_isolated.py --profile cell-notebook
-```
-
-## Run a microscopy experiment
-
-Install the project dependencies from the repository root.
-
-```bash
+git clone https://github.com/granth0ag/microscopy-object-detection.git
+cd microscopy-object-detection
 python -m pip install -r requirements.txt
 ```
 
-| Task | Dataset flag | Prepare the data |
-|---|---|---|
-| Virus foci | `--dataset foci` | Place the source folders `JPEGImages/JPEGImages/` and `Virus_anno/Annotations/` under `data/foci_raw/`, then run `python prepare_foci.py`. |
-| Cell patches | `--dataset foci_cell` | Run `python prepare_foci_cell.py --raw-root /path/to/Foci_Dataset` on the folder containing `cell_Pic1/` and `Xml_cell/`. |
+The microscopy images are available separately from the code. Prepare the task you want to run using the corresponding raw data.
 
-Cell preparation defaults to five validation images and split seed 42. With the
-50-image source this creates 45 training images and five validation images. XML
-class `cell` maps to YOLO class `0` (`cell_patch`). The `.done` manifest records
-source hashes, image membership and box counts. Validation box previews are
-saved under `data/foci_cell/_check/`. On Kaggle, the default output is
-`/kaggle/temp/foci_cell/`, matching the dataset loader.
+| Task | Dataset flag | Preparation |
+| --- | --- | --- |
+| Cell patches | `--dataset foci_cell` | Run `python prepare_foci_cell.py --raw-root /path/to/Foci_Dataset --val-size 5 --seed 42` on the folder containing `cell_Pic1/` and `Xml_cell/`. |
+| Foci | `--dataset foci` | Place `JPEGImages/JPEGImages/` and `Virus_anno/Annotations/` under `data/foci_raw/`, then run `python prepare_foci.py`. |
+
+After preparing the data, run the matching profile. Each profile trains its variants and evaluates the saved checkpoints.
 
 ```bash
-python prepare_foci_cell.py --raw-root /path/to/Foci_Dataset --val-size 5 --seed 42
-python train.py --dataset foci_cell --aug A --epochs 200 --seed 42 --mrfp none
-python evaluate.py --dataset foci_cell --aug A --seeds 42 --mrfp none --ckpt both
+# Cell baseline and original dense residual MRFP, seed 42
+python run_isolated.py --profile cell-notebook
+
+# Foci baseline and three dense neck ablations, seeds 42, 43, and 44
+python run_isolated.py --profile foci-current
 ```
 
-For dense MRFP experiments, select `plain-conv`, `plain-conv-sac` or `single-conv`
-in the same cell training command. Use that same variant for evaluation. The
-`vit_foci.py` convenience runner selects the virus task; cell experiments use
-`train.py` and `evaluate.py` with `--dataset foci_cell`.
+Use `--dry-run` to preview a profile or `--eval-only` to evaluate existing checkpoints. The FOCI runner uses the prepared split when invoked with `--skip-prepare`. [Run profiles and inference examples](docs/ISOLATED_RUNS.md) · [Kaggle setup for cell ablations](docs/MRFP_ABLATIONS.md#complete-kaggle-cell-run)
 
-For a fresh Kaggle session, use the [complete cell ablation setup](docs/MRFP_ABLATIONS.md#complete-kaggle-cell-run).
-It finds the attached raw data, prepares `/kaggle/temp/foci_cell`, then trains
-the four variants over three seeds and evaluates their checkpoints.
+## Data and prior work
 
-Each label row contains class ID `0` and normalized box center coordinates, width and height. `prepare_foci.py` defaults to 15 validation images. The `vit_foci.py` runner defaults to 14 when preparing data itself. Use `--val-size 15` with the runner to match the reported count, or `--skip-prepare` to reuse the exact prepared split. On Kaggle, the loader reads prepared datasets from `/kaggle/temp/`.
+The microscopy datasets and task definitions are credited to A. Singh et al., *Automatic Detection of Virus Infection Patterns in Foci Images Using Switchable Convolutions* (IEEE Access, 2024), and A. Singh and S. Mukherjee, [*Detection of Virus and Small Cell Patches in Foci Images Using Switchable Convolution and Feature Pyramid Networks*](https://arxiv.org/abs/2605.22290).
 
-Train and compare the virus baseline and combined model for one seed:
-
-```bash
-python train.py --dataset foci --aug A --epochs 200 --seed 42
-python train.py --dataset foci --aug A --epochs 200 --seed 42 --sac-rates 1,3,5
-python evaluate.py --dataset foci --aug A --seeds 42 --configs none 1,3,5 --split val --ckpt best
-```
-
-For the cell task, use `--dataset foci_cell` in training and evaluation. For a final-epoch comparison, select `--ckpt last`. To visualize a trained cell baseline's predictions:
-
-```bash
-python inference.py --dataset foci_cell --aug A --seed 42 --ckpt last path/to/cell-image.png
-```
-
-## MRFP paper ablations
-
-The current neck experiments use the same plain ViT backbone with **normal (dense) convolutions**. `plain-conv` uses channel-split 3 × 3 and 5 × 5 branches. `plain-conv-sac` adds learned dilation 1/3 switches inside those neck branches. `single-conv` uses one normal 3 × 3 per pyramid level with the same output projection. Every spatial branch uses `groups=1`. These CoMer-style variants are separate from the original residual `full` neck evaluated in the new cell result above; the new result does not validate these variants.
-
-Preview the three-seed comparison on prepared FOCI data:
-
-```bash
-python vit_foci.py --skip-prepare --aug A --epochs 200 --seeds 42 43 44 \
-  --mrfp-variants plain-conv plain-conv-sac single-conv --dry-run
-```
-
-Remove `--dry-run` to train and evaluate. [Full ablation guide, checkpoint names and compatibility](docs/MRFP_ABLATIONS.md)
-
-## Sources
-
-The microscopy data and task definitions are credited to A. Singh et al., *Automatic Detection of Virus Infection Patterns in Foci Images Using Switchable Convolutions* (IEEE Access, 2024), and A. Singh and S. Mukherjee, [*Detection of Virus and Small Cell Patches in Foci Images Using Switchable Convolution and Feature Pyramid Networks*](https://arxiv.org/abs/2605.22290).
-
-Historical report results are from Granth Agarwal's *A Vision Transformer YOLOv8 Framework with Switchable Atrous Convolution for Multi-Scale Object Detection* (November 2026), especially Tables 6–8. Earlier general detection experiments are archived in [VOC and African Wildlife benchmarks](docs/LEGACY_BENCHMARKS.md).
-
-For separate cell notebook reproduction and existing FOCI settings, see [isolated run profiles](docs/ISOLATED_RUNS.md). Each profile uses separate checkpoint/log/report names without changing dataset preparation.
+Earlier general detection experiments are documented in the [VOC and African Wildlife benchmarks](docs/LEGACY_BENCHMARKS.md).

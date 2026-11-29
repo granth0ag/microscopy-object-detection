@@ -31,7 +31,7 @@ Table 8 of the final report includes the combined run at epoch 195. The five-ima
 
 ## Virus-patch detection
 
-**200 epochs; three seeds (42, 43, 44).** The enhanced run was initially labeled `SAC d=1,3,5` by the evaluation CSV, but its model builder couples QKV-SAC and MRFP-inspired neck refinement; it is therefore labeled **MRFP + SAC** here. Tables 6 and 7 of the November 2026 final report give the means and paired runs. Table 1 records the earlier 100-epoch single-run baseline.
+**200 epochs across seeds 42, 43, and 44.** The author's clarification identifies the final MRFP run as a plain ViT with a dense MRFP neck that uses SAC-inspired gating of dilated branches. The evaluation CSV labeled this run `SAC d=1,3,5`. The exact flags for the recorded checkpoints remain unverified. In the current builder, the legacy CLI invocation `--sac-rates 1,3,5` also enables backbone SAC when no neck variant is supplied. Tables 6 and 7 of the November 2026 report give the means and paired runs. Table 1 records the earlier 100-epoch single-run baseline.
 
 | Metric | Baseline (mean) | MRFP + SAC (mean) | Difference, pp |
 |---|---:|---:|---:|
@@ -61,8 +61,8 @@ The following values appear in Table 7 of the final report; `mAP` denotes mAP@0.
 
 - Two microscopy tasks and runs were performed under different experiment conditions; **do not compare the absolute cell-patch and virus-patch scores as if they measured the same task**.
 - The original report's cell-patch results are single-seed **last-epoch** measurements. The combined cell score is a **mid-training snapshot at epoch 195**. Final-epoch parity cannot be inferred.
-- The virus comparison shows a three-seed mean, but the validation split is small. mAP small fell in the combined experiment; this trade-off is part of the record.
-- Without an explicit `--mrfp` option, the repository's `--sac-rates` flag enables **both** QKV-SAC backbone and the original MRFP refinement, so the results **do not** establish that either component alone caused the gains.
+- The foci comparison shows a three-seed mean on a small validation split. Small-object AP fell in the MRFP run.
+- The foci pair compares the baseline against the full neck change. Use the [neck ablations](MRFP_ABLATIONS.md) to compare receptive-field size and adaptive gating separately.
 - The older report and current repository may differ in exact settings/checkpoint provenance; preserve original logs and weights where possible.
 - The NMS and max-detection settings influence crowded-object evaluation. Comparisons should be reproduced with identical versions and settings; no evaluation definitions were changed in this documentation cleanup.
 - Do not claim medical deployment readiness, a statistically validated improvement, or a novel SAC algorithm from these results.
